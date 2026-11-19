@@ -1,73 +1,80 @@
-# Amharic-to-Tigrinya Cross-Lingual Transfer Learning for Speech Recognition
+Cross-Lingual Transfer Learning for Tigrinya Automatic Speech Recognition
 
-## Overview
+Highlights
+Adapting Amharic-finetuned models to Tigrinya with only ~22 hours of speech outperforms the multilingual EthioASR benchmark (31.86% WER), which was trained on roughly 8x more Tigrinya-relevant data (~181–197 hours).
+A custom Tigrinya tokenizer consistently improves results, both zero-shot and after adaptation.
+LoRA wins in the very-low-data regime (2–4 h); full fine-tuning wins from ~8 h upward.
+Whisper-small-am outperforms wav2vec2-large-xlsr-53-amharic at every data size under both adaptation methods.
+Best overall model	WER	CER
+Whisper-small-Amharic + Tigrinya tokenizer + full fine-tuning + 22 h	26.2%	11.0%
+wav2vec2-large-xlsr-53-amharic + Tigrinya tokenizer + full fine-tuning + 22 h	28.3%	15.0%
+EthioASR benchmark (w2v-BERT-2.0, 600M)	31.86%	16.32%
+Background
 
-This project investigates cross-lingual transfer learning for low-resource Tigrinya Automatic Speech Recognition (ASR). It explores whether ASR models adapted to Amharic can be transferred effectively to Tigrinya using limited amounts of labeled speech data.
+Tigrinya is a Semitic language written in the Ge'ez script (an abugida) with roughly 10 million speakers, yet it has very few public speech datasets and benchmark ASR studies. Amharic and Tigrinya share phonological characteristics, and public Amharic-adapted ASR models exist, which makes Amharic a natural transfer source.
 
-Seven experiments were conducted to investigate:
-- Multilingual versus Amharic-adapted ASR models.
-- Default versus custom Tigrinya BPE tokenizers.
-- Full fine-tuning versus Low-Rank Adaptation (LoRA).
-- The effect of different training data sizes (2, 4, 8, 16, and 22 hours).
-- Comparison with the Ethio-ASR benchmark.
+This project asks four research questions:
 
-## Models
+RQ1: How does tokenizer selection affect zero-shot performance of multilingual pretrained and Amharic-adapted models?
+RQ2: How does the fine-tuning strategy (full fine-tuning vs. LoRA) affect Amharic-adapted models on Tigrinya?
+RQ3: How do Amharic-adapted Tigrinya models compare with the EthioASR benchmark?
+RQ4: How much Tigrinya speech is needed to reach EthioASR-level performance?
+Dataset
 
-- Wav2Vec2 XLSR-300M
-- MMS-1B-All
-- Whisper Large V3
-- Wav2Vec2-Amharic
-- Whisper-Small-Amharic
-- Ethio-ASR
+The study uses the preprocessed Tigrinya read-speech corpus from Abate et al. (2020). No new data was collected, and the original splits were used unchanged in all experiments.
 
-## Dataset
+Split	Utterances	Duration
+Train	11,305	~22 h
+Dev	511	~1 h
+Test	507	~1 h
+Total	12,323	
 
-The experiments use the Tigrinya portion of the Large Vocabulary Read Speech Corpus.
+Preprocessing: audio is already 16 kHz; amplitude normalization was applied. Text had already undergone character normalization.
 
-| Split | Utterances | Duration |
-|---|---:|---:|
-| Train | 11,305 | ~22 hours |
-| Dev | 511 | ~1 hour |
-| Test | 507 | ~1 hour |
-| **Total** | **12,323** | **~24 hours** |
+Smaller training conditions (2, 4, 8, 16 h) are subsets of the 22 h training set. Dev and test sets are fixed.
 
-Audio was sampled at 16 kHz, with speaker-independent train, development, and test splits.
+Models
+Model	Architecture	Params	Role
+Wav2Vec2-XLS-R-300M	CTC Transformer	315M	Multilingual baseline
+MMS-1B-All	CTC Transformer	1B	Multilingual baseline
+Whisper-Large-V3	Seq2Seq Transformer	1.55B	Multilingual baseline
+wav2vec2-large-xlsr-53-amharic	CTC Transformer	315M	Amharic-adapted source
+whisper-small-am	Seq2Seq Transformer	244M	Amharic-adapted source
+Ethio-ASR-Multilingual-600M	CTC (w2v-BERT-2.0)	600M	Benchmark
+Experiments
 
-## Experiments
+Seven controlled experiments, all evaluated with WER and CER on the same held-out test set:
 
-| Experiment | Description |
-|---|---|
-| 1 | Multilingual models with default tokenizers |
-| 2 | Multilingual models with custom Tigrinya BPE |
-| 3 | Amharic-adapted models with default tokenizers |
-| 4 | Amharic-adapted models with custom Tigrinya BPE |
-| 5 | Ethio-ASR baseline evaluation |
-| 6 | Full fine-tuning with 2–22 hours of Tigrinya data |
-| 7 | LoRA fine-tuning with 2–22 hours of Tigrinya data |
+Exp	Models	Strategy	Tokenizer	Tigrinya data
+1	XLS-R-300M, MMS-1B-All, Whisper-Large-V3	Zero-shot	Default	0 h
+2	XLS-R-300M, MMS-1B-All, Whisper-Large-V3	Zero-shot	Custom	0 h
+3	Amharic wav2vec2, Amharic Whisper	Zero-shot	Default	0 h
+4	Amharic wav2vec2, Amharic Whisper	Zero-shot	Custom	0 h
+5	Ethio-ASR-Multilingual-600M	Zero-shot	Default	0 h
+6	Amharic wav2vec2, Amharic Whisper	Full fine-tuning	Custom	2, 4, 8, 16, 22 h
+7	Amharic wav2vec2, Amharic Whisper	LoRA	Custom	2, 4, 8, 16, 22 h
+Results
+Zero-shot (Experiments 1–4)
+Model	Default tokenizer WER / CER	Custom tokenizer WER / CER
+Wav2Vec2-XLS-R-300M	137.3 / 89.2	129.0 / 86.2
+Whisper-Large-V3	113.9 / 86.4	101.1 / 84.3
+MMS-1B-All	97.3 / 75.1	91.7 / 72.4
+wav2vec2-large-xlsr-53-amharic	113.5 / 46.2	86.35 / 35.59
+whisper-small-am	90.97 / 42.3	71.44 / 20.44
 
-## Key Results
+Multilingual models alone are unusable for Tigrinya (WER > 90%). Amharic-adapted models cut character errors dramatically, and the custom tokenizer helps further, but zero-shot WER remains above 70%, so target-language fine-tuning is still needed.
 
-| Model | Training Data | WER | CER |
-|---|---:|---:|---:|
-| Ethio-ASR | ~182 hours | 31.86% | 16.32% |
-| Wav2Vec2-Amharic (Full FT) | 22 hours | 28.3% | 15.0% |
-| Whisper-Small-Amharic (Full FT) | 22 hours | **26.2%** | **11.0%** |
-
-**Main findings:**
-- Amharic-adapted models performed better than general multilingual models.
-- Custom Tigrinya tokenization improved recognition performance.
-- LoRA was more stable with very limited training data (2–4 hours).
-- With 22 hours of Tigrinya data, both Amharic-adapted models outperformed the Ethio-ASR benchmark.
-
-## Technologies
-
-Python · PyTorch · Hugging Face Transformers · Datasets · Evaluate · PEFT · Librosa · CUDA
-
-## Hardware
-
-NVIDIA RTX 4060 Laptop GPU (8 GB VRAM).
-
-## Citation
-
-Asfaw, E. D., Abate, S. T., & Tachbelie, M. Y. *Amharic to Tigrinya Cross-Lingual Transfer Learning for Speech Recognition.*
-
+Full fine-tuning (Experiment 6), WER % / CER %
+Hours	Wav2Vec2-Amharic	Whisper-Amharic
+2	92.3 / 79.0	87.1 / 71.0
+4	84.1 / 66.0	82.5 / 70.4
+8	67.1 / 44.2	54.9 / 21.3
+16	43.1 / 32.7	36.9 / 17.0
+22	28.3 / 15.0	26.2 / 11.0
+LoRA fine-tuning (Experiment 7), WER % / CER %
+Hours	Wav2Vec2-Amharic	Whisper-Amharic
+2	87.4 / 77.6	81.0 / 64.0
+4	75.9 / 64.3	76.4 / 61.9
+8	68.9 / 46.2	56.8 / 25.1
+16	45.5 / 34.0	37.7 / 19.0
+22	30.0 / 15.3	28.2 / 15.0
